@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BigQuery Release Notes Explorer & Social Share</title>
+  <meta name="description" content="Browse, filter, search Google Cloud BigQuery release notes, and easily draft and share updates on X (Twitter).">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- CSS -->
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Ambient background glow elements -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <svg class="logo-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#grad-blue)" />
+          <path d="M2 17L12 22L22 17M2 12L12 17L22 12" stroke="url(#grad-blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <defs>
+            <linearGradient id="grad-blue" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#3b82f6" />
+              <stop offset="1" stop-color="#60a5fa" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="logo-text">
+          <h1>BigQuery Release Notes</h1>
+          <p class="subtitle">Stay updated with Google Cloud BigQuery feed changes</p>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <span id="cacheStatus" class="status-badge status-syncing">Connecting...</span>
+        <button id="refreshBtn" class="btn btn-primary" aria-label="Refresh release notes">
+          <svg class="icon spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+          </svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Filters & Stats Grid -->
+    <section class="controls-panel" aria-label="Filters and Search">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input type="text" id="searchInput" placeholder="Search updates by keyword..." aria-label="Search release notes" autocomplete="off" />
+      </div>
+
+      <div class="filter-group">
+        <span class="filter-label">Filter by type:</span>
+        <div class="filter-badges" id="typeFilters">
+          <button class="badge badge-filter active" data-type="all">All</button>
+          <button class="badge badge-filter" data-type="feature">Feature</button>
+          <button class="badge badge-filter" data-type="issue">Issue</button>
+          <button class="badge badge-filter" data-type="announcement">Announcement</button>
+          <button class="badge badge-filter" data-type="deprecated">Deprecated</button>
+          <button class="badge badge-filter" data-type="changed">Changed</button>
+          <button class="badge badge-filter" data-type="update">Other</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <span id="showingCount">Showing -- updates</span>
+      </div>
+    </section>
+
+    <!-- Main Content Area -->
+    <main id="mainContent" class="content-area">
+      <!-- Loading Skeleton (displayed initially and during refresh) -->
+      <div id="loadingState" class="notes-grid">
+        <div class="skeleton-card">
+          <div class="skeleton-line skeleton-header"></div>
+          <div class="skeleton-line skeleton-body-1"></div>
+          <div class="skeleton-line skeleton-body-2"></div>
+          <div class="skeleton-line skeleton-body-3"></div>
+          <div class="skeleton-button"></div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton-line skeleton-header"></div>
+          <div class="skeleton-line skeleton-body-1"></div>
+          <div class="skeleton-line skeleton-body-2"></div>
+          <div class="skeleton-line skeleton-body-3"></div>
+          <div class="skeleton-button"></div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton-line skeleton-header"></div>
+          <div class="skeleton-line skeleton-body-1"></div>
+          <div class="skeleton-line skeleton-body-2"></div>
+          <div class="skeleton-line skeleton-body-3"></div>
+          <div class="skeleton-button"></div>
+        </div>
+      </div>
+
+      <!-- Actual Release Cards Grid -->
+      <div id="notesContainer" class="notes-grid hidden">
+        <!-- Dynmically populated cards go here -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-state hidden">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <h2>No updates found</h2>
+        <p>Try adjusting your search filters or refresh to check for new releases.</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="errorState" class="error-state hidden">
+        <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <h2>Connection Error</h2>
+        <p id="errorMessage">Failed to fetch the latest BigQuery release notes.</p>
+        <button id="retryBtn" class="btn btn-secondary">Retry Connection</button>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>Data sourced from the official <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" rel="noopener noreferrer">BigQuery Release Notes Feed</a>.</p>
+      <p class="copyright">BigQuery Release Notes Explorer &copy; 2026</p>
+    </footer>
+  </div>
+
+  <!-- Social Share / Tweet Composer Modal -->
+  <dialog id="tweetDialog" closedby="any" aria-labelledby="dialogTitle">
+    <div class="modal-content">
+      <header class="modal-header">
+        <h2 id="dialogTitle">Composer Update Tweet</h2>
+        <button type="button" class="btn-close" id="closeDialogBtn" aria-label="Close dialog">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </header>
+
+      <main class="modal-body">
+        <div class="card-preview">
+          <div class="card-preview-header">
+            <span id="previewBadge" class="badge">Feature</span>
+            <span id="previewDate" class="preview-date">June 17, 2026</span>
+          </div>
+          <div id="previewOriginalText" class="preview-original-text"></div>
+        </div>
+
+        <div class="composer-container">
+          <label for="tweetTextArea" class="composer-label">Draft Tweet</label>
+          <div class="textarea-wrapper">
+            <textarea id="tweetTextArea" rows="6" maxlength="500" placeholder="What would you like to tweet?"></textarea>
+          </div>
+          <div class="composer-footer">
+            <span id="charCounter" class="char-counter">0 / 280</span>
+            <span id="charWarning" class="char-warning hidden">Exceeds recommended length!</span>
+          </div>
+        </div>
+      </main>
+
+      <footer class="modal-footer">
+        <button type="button" id="cancelTweetBtn" class="btn btn-secondary">Cancel</button>
+        <a id="shareTweetBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-tweet">
+          <!-- X (Twitter) Logo SVG -->
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+          <span>Share on X</span>
+        </a>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- JavaScript -->
+  <script src="/static/app.js"></script>
+</body>
+</html>
